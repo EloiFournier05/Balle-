@@ -44,6 +44,7 @@
     }
 
     .card {
+      position: relative; /* nécessaire pour centrer BAAAAAAALLE + confettis */
       background: var(--card-bg);
       border-radius: var(--radius-xl);
       box-shadow: var(--shadow-strong);
@@ -51,6 +52,7 @@
       padding: 22px 20px 24px;
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
+      overflow: hidden; /* pour éviter que certains éléments débordent trop */
     }
 
     .card-header {
@@ -153,39 +155,95 @@
       mix-blend-mode: screen;
     }
 
-    .baalle {
-      text-align: center;
-      margin-top: 14px;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--accent);
-      opacity: 0;
-      transform: translateY(4px) scale(0.97);
+    /* Conteneur des confettis */
+    .spark-container {
+      position: absolute;
+      inset: 0;
       pointer-events: none;
+      overflow: visible;
+    }
+
+    .baalle {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      transform: translate(-50%, -50%) scale(0.7) rotate(-4deg);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      background: linear-gradient(120deg, #ff2d55, #ffd1e0);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow:
+        0 0 20px rgba(255, 45, 85, 0.7),
+        0 0 40px rgba(255, 114, 167, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
     }
 
     .baalle.show {
-      animation: baalle-pop 520ms cubic-bezier(0.19, 1, 0.22, 1);
+      animation: baalle-firework 780ms cubic-bezier(0.19, 1, 0.22, 1);
     }
 
-    @keyframes baalle-pop {
+    @keyframes baalle-firework {
       0% {
         opacity: 0;
-        transform: translateY(4px) scale(0.96);
+        transform: translate(-50%, -40%) scale(0.6) rotate(-6deg);
+        text-shadow:
+          0 0 4px rgba(255, 45, 85, 0.6),
+          0 0 8px rgba(255, 114, 167, 0.4);
       }
       20% {
         opacity: 1;
-        transform: translateY(0) scale(1.02);
+        transform: translate(-50%, -52%) scale(1.12) rotate(1deg);
+        text-shadow:
+          0 0 18px rgba(255, 45, 85, 0.9),
+          0 0 40px rgba(255, 163, 204, 0.9);
       }
       60% {
         opacity: 1;
-        transform: translateY(-2px) scale(1);
+        transform: translate(-50%, -48%) scale(1.0) rotate(-1deg);
       }
       100% {
         opacity: 0;
-        transform: translateY(-4px) scale(0.98);
+        transform: translate(-50%, -30%) scale(0.8) rotate(3deg);
+        text-shadow:
+          0 0 4px rgba(255, 45, 85, 0.3),
+          0 0 10px rgba(255, 114, 167, 0.3);
+      }
+    }
+
+    /* Confettis / sparks feu d'artifice */
+    .spark {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      width: 6px;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffffff, #ff2d55);
+      box-shadow: 0 0 8px rgba(255, 45, 85, 0.6);
+      opacity: 0;
+      transform-origin: center;
+      animation: spark-fly 720ms ease-out forwards;
+    }
+
+    @keyframes spark-fly {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.2);
+      }
+      20% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform:
+          translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px)))
+          scale(0.9);
       }
     }
 
@@ -314,6 +372,9 @@
       :root {
         --glass-size: 124px;
       }
+      .baalle {
+        font-size: 22px;
+      }
     }
   </style>
 </head>
@@ -344,7 +405,9 @@
         </button>
       </div>
 
+      <!-- BAAAAAAALLE + feu d'artifice -->
       <div id="baalleText" class="baalle">BAAAAAAALLE</div>
+      <div class="spark-container"></div>
 
       <div class="footer">
         <div class="footer-left">
@@ -361,10 +424,10 @@
   <!-- Modal -->
   <div id="modalBackdrop" class="modal-backdrop">
     <div class="modal">
-      <div class="modal-title">Winning Streak:</div>
-      <div class="modal-subtitle">nuke unlocked.</div>
+      <div id="modalTitle" class="modal-title">Winning Streak:</div>
+      <div id="modalSubtitle" class="modal-subtitle">nuke unlocked.</div>
       <div class="modal-chip">
-        <span>+5 verres</span>
+        <span id="modalChipText">+5 verres</span>
       </div>
       <button id="modalOkButton" class="modal-btn" type="button">
         Got it
@@ -382,6 +445,10 @@
       const resetBtn = document.getElementById("resetButton");
       const modalBackdrop = document.getElementById("modalBackdrop");
       const modalOkButton = document.getElementById("modalOkButton");
+      const modalTitleEl = document.getElementById("modalTitle");
+      const modalSubtitleEl = document.getElementById("modalSubtitle");
+      const modalChipTextEl = document.getElementById("modalChipText");
+      const sparkContainer = document.querySelector(".spark-container");
 
       let count = 0;
       let baalleTimeout = null;
@@ -405,6 +472,34 @@
         counterEl.textContent = count;
       }
 
+      // Génération du feu d'artifice (confettis) autour de BAAAAAAALLE
+      function spawnSparks() {
+        if (!sparkContainer) return;
+
+        const NUM_SPARKS = 18;
+        for (let i = 0; i < NUM_SPARKS; i++) {
+          const spark = document.createElement("div");
+          spark.className = "spark";
+
+          // direction aléatoire + distance
+          const angle = Math.random() * Math.PI * 2;
+          const distance = 60 + Math.random() * 50; // rayon
+          const tx = Math.cos(angle) * distance;
+          const ty = Math.sin(angle) * distance;
+
+          spark.style.setProperty("--tx", tx + "px");
+          spark.style.setProperty("--ty", ty + "px");
+
+          sparkContainer.appendChild(spark);
+
+          // nettoyage après l'animation
+          setTimeout(() => {
+            spark.remove();
+          }, 750);
+        }
+      }
+
+      // Animation "BAAAAAAALLE" feu d'artifice
       function showBaalle() {
         if (!baalleEl) return;
         baalleEl.classList.remove("show");
@@ -412,18 +507,80 @@
         void baalleEl.offsetWidth;
         baalleEl.classList.add("show");
 
+        spawnSparks();
+
         if (baalleTimeout) {
           clearTimeout(baalleTimeout);
         }
         baalleTimeout = setTimeout(() => {
           baalleEl.classList.remove("show");
-        }, 520);
+        }, 780);
       }
 
-      function maybeShowStreakModal() {
-        if (count > 0 && count % 5 === 0) {
-          modalBackdrop.classList.add("show");
+      // Mapping des seuils -> contenu de la modale
+      function getModalContentForCount(count) {
+        switch (count) {
+          case 3:
+            return {
+              title: "3 verres",
+              subtitle: "Arrête de te mentir nobo",
+              chipText: "3 verres"
+            };
+          case 7:
+            return {
+              title: "7 verres",
+              subtitle: "T'as cru t'étais en avant niveau haut ou quoi, nobo.",
+              chipText: "7 verres"
+            };
+          case 10:
+            return {
+              title: "10 verres",
+              subtitle: "mauvaise merde, tu seras jamais à Videcom",
+              chipText: "10 verres"
+            };
+          case 15:
+            return {
+              title: "15 verres",
+              subtitle:
+                "c'est bien, il est 11h, tu viens de sortir de degu Gustave Lorentz ! Continue !",
+              chipText: "15 verres"
+            };
+          case 20:
+            return {
+              title: "20 verres",
+              subtitle:
+                "tu penses que tu bas ta daronne au coin coin maintenant ? Vas proposer un coin coin au prochain stand.",
+              chipText: "20 verres"
+            };
+          case 30:
+            return {
+              title: "30 verres",
+              subtitle: "Pouah fréro, force a toi.",
+              chipText: "30 verres"
+            };
+          default:
+            // Cas générique : multiple de 5 non listé
+            if (count > 0 && count % 5 === 0) {
+              return {
+                title: "Winning Streak:",
+                subtitle: "nuke unlocked.",
+                chipText: count + " verres"
+              };
+            }
+            return null;
         }
+      }
+
+      // Affichage de la modale en fonction du compteur
+      function maybeShowStreakModal() {
+        const modalContent = getModalContentForCount(count);
+        if (!modalContent) return;
+
+        modalTitleEl.textContent = modalContent.title;
+        modalSubtitleEl.textContent = modalContent.subtitle;
+        modalChipTextEl.textContent = modalContent.chipText;
+
+        modalBackdrop.classList.add("show");
       }
 
       function hideModal() {
@@ -435,6 +592,7 @@
         updateUI();
         saveCount();
         showBaalle();
+        // Vérifie le seuil après incrémentation
         maybeShowStreakModal();
       });
 
